@@ -1,0 +1,40 @@
+name: Build APK
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unzip any zip in repo root (if present)
+        run: |
+          for z in *.zip; do [ -e "$z" ] && unzip -q -o "$z"; done; true
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      # AGP 8.5.2 needs Gradle 8.7+, there is no wrapper in the project
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.7
+
+      - name: Find project folder
+        id: p
+        run: |
+          f=$(find . -name settings.gradle.kts -not -path './.git/*' | head -1)
+          echo "Found: $f"
+          echo "dir=$(dirname "$f")" >> "$GITHUB_OUTPUT"
+
+      - name: Build debug APK
+        working-directory: ${{ steps.p.outputs.dir }}
+        run: gradle assembleDebug --stacktrace --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mindful-debug-apk
+          path: "**/build/outputs/apk/debug/*.apk"
